@@ -26,12 +26,6 @@ import (
 // SignalInterrupt - канал для ожидания сигнала остановки приложения
 var SignalInterrupt chan os.Signal
 
-// wgMain - группа ожидания завершения всех частей программы
-var wgMain *sync.WaitGroup
-
-// lockWGMain - гарантирует получение WGMain с учётом многопоточности
-var lockWGMain = &sync.Mutex{}
-
 // onceWGMain - гарантирует создание WGMain один раз
 var onceWGMain sync.Once
 
@@ -40,29 +34,6 @@ var TotalMessagesSendingNow int32
 
 // SecondsWaitTotalMessagesSendingNow - количество секунд ожидания для отправки последнего сообщения
 const SecondsWaitTotalMessagesSendingNow = 10
-
-// SetWaitGroup_Main - присваивает внешний WaitGroup
-func SetWaitGroup_Main(wg *sync.WaitGroup) {
-	wgMain = wg
-}
-
-// GetWaitGroup_Main - возвращает группу ожидания завершения всех частей программы
-func GetWaitGroup_Main() *sync.WaitGroup {
-	lockWGMain.Lock()
-	defer lockWGMain.Unlock()
-	//
-	//if wgMain == nil {
-	//	wgMain = &sync.WaitGroup{}
-	//}
-
-	if wgMain == nil {
-		//onceWGMain.Do(func() {
-		wgMain = &sync.WaitGroup{}
-		//})
-	}
-
-	return wgMain
-}
 
 // StartWaitStop - запускает ожидание сигнала завершения приложения
 func StartWaitStop() {
@@ -107,6 +78,7 @@ func StopAppAndWait() {
 
 // WaitStop - ожидает отмену глобального контекста или сигнала завершения приложения
 func WaitStop() {
+	defer GetWaitGroup_Main().Done()
 
 	select {
 	case <-SignalInterrupt:
@@ -118,7 +90,31 @@ func WaitStop() {
 		log.Warn("Context app is canceled. stopapp")
 	}
 
-	GetWaitGroup_Main().Done()
+	////ожидаем закрытие всех подключений
+	////создаём массив для обратной сортировки
+	//MassWait := make([]KeyValueWaitGroupContext, 0)
+	//OrderedMapConnections.OrderedRange(func(key string, value WaitGroupContext) {
+	//	KeyValueWaitGroupContext1 := KeyValueWaitGroupContext{Key: key, Value: value}
+	//	MassWait = append(MassWait, KeyValueWaitGroupContext1)
+	//})
+	//
+	////запускаем Wait() в обратном порядке
+	//for i := len(MassWait) - 1; i >= 0; i-- {
+	//	key := MassWait[i].Key
+	//	value := MassWait[i].Value
+	//	log.Debugf("Ожидаем закрытия соединения: %s", key)
+	//	if value.CancelCtxFunc != nil {
+	//		value.CancelCtxFunc()
+	//	}
+	//	if value.WaitGroup != nil {
+	//		WaitGroup1 := value.WaitGroup
+	//		WaitGroup1.Wait()
+	//	}
+	//
+	//	//
+	//	OrderedMapConnections.Delete(key)
+	//}
+
 }
 
 // ожидает чтоб прям щас ничего не отправлялось
@@ -130,5 +126,54 @@ func WaitTotalMessagesSendingNow(filename string) {
 		}
 		log.Warn("TotalMessagesSendingNow =", TotalMessages, " !=0 sleep(1000), filename: ", filename)
 		micro.Sleep(1000)
+	}
+}
+
+// KeyValueWaitGroupContext - структура ключ-значение
+type KeyValueWaitGroupContext struct {
+	Key   string
+	Value WaitGroupContext
+}
+
+// Wait_GracefulShutdown - ожидает завершения всех горутин программы, а потом ожидает закрытие всех подключений
+func Wait_GracefulShutdown() {
+
+	//ожидаем отмену контекста
+	select {
+	case <-contextmain.GetContext().Done():
+
+	}
+
+	//ожидаем завершения всех горутин программы
+	GetWaitGroup_Main().Wait()
+
+	//ожидаем закрытие всех подключений
+	//создаём массив для обратной сортировки
+	MassWait := make([]KeyValueWaitGroupContext, 0)
+	OrderedMapConnections.OrderedRange(func(key string, value WaitGroupContext) {
+		KeyValueWaitGroupContext1 := KeyValueWaitGroupContext{Key: key, Value: value}
+		MassWait = append(MassWait, KeyValueWaitGroupContext1)
+	})
+
+	//запускаем Wait() в обратном порядке
+	for i := len(MassWait) - 1; i >= 0; i-- {
+		key := MassWait[i].Key
+		value := MassWait[i].Value
+		log.Debugf("Waiting for close the connection: %s", key)
+		CancelCtxFunc1 := value.CancelCtxFunc
+		if CancelCtxFunc1 != nil {
+			CancelCtxFunc1()
+		} else {
+			log.Warnf("warning: CancelCtxFunc1 = nil, name: %s", key)
+		}
+		WaitGroup1 := value.WaitGroup
+		if WaitGroup1 != nil {
+			WaitGroup1.Wait()
+		} else {
+			log.Warnf("warning: WaitGroup1 = nil, name: %s", key)
+		}
+
+		//
+		OrderedMapConnections.Delete(key)
 	}
 }

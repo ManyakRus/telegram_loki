@@ -4,7 +4,7 @@ import (
 	"github.com/ManyakRus/starter/config_main"
 	"github.com/ManyakRus/starter/log"
 	"github.com/ManyakRus/starter/micro"
-	"github.com/ManyakRus/starter/postgres_pgx"
+	"github.com/ManyakRus/starter/postgres_pgxpool"
 	"github.com/ManyakRus/starter/stopapp"
 	"github.com/ManyakRus/starter/telegram_bot"
 	"github.com/ManyakRus/telegram_loki/internal/config"
@@ -29,8 +29,8 @@ func StartApp() {
 	stopapp.StartWaitStop()
 
 	if config.Settings.DATABASE_CHECKER_ENABLED == true {
-		postgres_pgx.GetConnection_WithApplicationName(constants.SERVICE_NAME)
-		defer postgres_pgx.CloseConnection()
+		postgres_pgxpool.GetConnection_NoNull(constants.SERVICE_NAME)
+		defer postgres_pgxpool.CloseConnection()
 	}
 
 	//telegram_client.Connect(nil)

@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/gob"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/ManyakRus/starter/constants_starter"
@@ -109,14 +110,31 @@ func Pause(ms int) {
 
 // Pause_ctx - приостановка работы программы на нужное число миллисекунд, с учётом глобального контекста
 func Pause_ctx(ctx context.Context, ms int) {
+	if ms <= 0 {
+		return
+	}
 
-	Duration := time.Duration(ms) * time.Millisecond
+	timer := time.NewTimer(time.Duration(ms) * time.Millisecond)
+	defer timer.Stop() // ← ГАРАНТИРОВАННО освобождает ресурсы таймера
 
 	select {
 	case <-ctx.Done():
-	case <-time.After(Duration):
+		return
+	case <-timer.C:
+		return
 	}
 }
+
+//// Pause_ctx - приостановка работы программы на нужное число миллисекунд, с учётом глобального контекста
+//func Pause_ctx(ctx context.Context, ms int) {
+//
+//	Duration := time.Duration(ms) * time.Millisecond
+//
+//	select {
+//	case <-ctx.Done():
+//	case <-time.After(Duration):
+//	}
+//}
 
 // Pause_duration - приостановка работы программы на время duration
 func Pause_duration(duration time.Duration) {
@@ -424,9 +442,49 @@ func MaxInt64(Mass ...int64) int64 {
 	return Otvet
 }
 
+// MaxInt32 returns the largest value
+func MaxInt32(Mass ...int32) int32 {
+	var Otvet int32
+
+	//
+	if len(Mass) == 0 {
+		return Otvet
+	}
+
+	//
+	Otvet = Mass[0]
+	for _, val := range Mass {
+		if val > Otvet {
+			Otvet = val
+		}
+	}
+
+	return Otvet
+}
+
 // MinInt64 returns the smallest value
 func MinInt64(Mass ...int64) int64 {
 	var Otvet int64
+
+	//
+	if len(Mass) == 0 {
+		return Otvet
+	}
+
+	//
+	Otvet = Mass[0]
+	for _, val := range Mass {
+		if val < Otvet {
+			Otvet = val
+		}
+	}
+
+	return Otvet
+}
+
+// MinInt32 returns the smallest value
+func MinInt32(Mass ...int32) int32 {
+	var Otvet int32
 
 	//
 	if len(Mass) == 0 {
@@ -736,6 +794,20 @@ func StringFromInt32(i int32) string {
 // StringDate - возвращает строку дата без времени
 func StringDate(t time.Time) string {
 	Otvet := ""
+
+	Otvet = t.Format("02.01.2006")
+
+	return Otvet
+}
+
+// StringDate_or_empty - возвращает строку дата без времени, или пустую строку
+func StringDate_or_empty(t time.Time) string {
+	Otvet := ""
+
+	//пустая дата = пустая строка
+	if t.IsZero() == true {
+		return Otvet
+	}
 
 	Otvet = t.Format("02.01.2006")
 
@@ -1105,7 +1177,8 @@ func ShowTimePassed(StartAt time.Time) {
 // запускать:
 // defer micro.ShowTimePassed(time.Now())
 func ShowTimePassed_FormatText(FormatText string, StartAt time.Time) {
-	fmt.Printf(FormatText, time.Since(StartAt))
+	elapsed := time.Since(StartAt).Round(time.Millisecond)
+	fmt.Printf(FormatText, elapsed)
 }
 
 // ShowTimePassedSeconds - показывает время секунд прошедшее с момента старта
@@ -2284,4 +2357,53 @@ func IsToday(Date1 time.Time) bool {
 	}
 
 	return Otvet
+}
+
+// StringJSON_from_Map - конвертирует map в строку JSON
+func StringJSON_from_Map(m map[string]interface{}) (string, error) {
+	jsonBytes, err := json.Marshal(m)
+	if err != nil {
+		return "", err
+	}
+	return string(jsonBytes), nil
+}
+
+// StringJSON_from_Map_pretty - конвертирует map в строку JSON, с форматированием (pretty print)
+func StringJSON_from_Map_pretty(m map[string]interface{}) (string, error) {
+	jsonBytes, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	return string(jsonBytes), nil
+}
+
+// IsSliceContainsString - возвращает true если слайс строк содержит нужную строку
+func IsSliceContainsString(slice []string, target string) bool {
+	for _, item := range slice {
+		if item == target {
+			return true
+		}
+	}
+	return false
+}
+
+// IsSliceContainsString_CaseInsensitive - возвращает true если слайс строк содержит нужную строку, проверка без учёта регистра символов
+func IsSliceContainsString_CaseInsensitive(slice []string, target string) bool {
+	for _, item := range slice {
+		if strings.ToLower(item) == strings.ToLower(target) {
+			return true
+		}
+	}
+	return false
+}
+
+// IsStringContainsSlice - возвращает true если строка содержит любое значение из массива
+func IsStringContainsSlice(s string, MassSubstrings []string) bool {
+	for _, sub := range MassSubstrings {
+		if strings.Contains(s, sub) {
+			return true
+		}
+	}
+
+	return false
 }

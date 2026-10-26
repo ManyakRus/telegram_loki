@@ -25,10 +25,13 @@ import (
 	//log "github.com/sirupsen/logrus"
 
 	"github.com/ManyakRus/starter/constants_starter"
-	"github.com/ManyakRus/starter/contextmain"
+	//"github.com/ManyakRus/starter/contextmain"
 	"github.com/ManyakRus/starter/micro"
 	"github.com/ManyakRus/starter/stopapp"
 )
+
+// PackageName - имя текущего пакета, для логирования
+const PackageName = "postgres_pgx"
 
 // Conn - соединение к базе данных
 var Conn *pgx.Conn
@@ -127,12 +130,12 @@ func Connect_WithApplicationName_err(ApplicationName string) error {
 	}
 
 	//
-	if contextmain.GetContext().Err() != nil {
-		return contextmain.GetContext().Err()
+	if (*ctx_Connect).Err() != nil {
+		return (*ctx_Connect).Err()
 	}
 
 	//
-	ctxMain := contextmain.GetContext()
+	ctxMain := *ctx_Connect
 	ctx, cancel := context.WithTimeout(ctxMain, 60*time.Second)
 	defer cancel()
 
@@ -182,7 +185,7 @@ func IsClosed() bool {
 		return true
 	}
 
-	ctx := contextmain.GetContext()
+	ctx := *ctx_Connect
 	err := GetConnection().Ping(ctx)
 	if err != nil {
 		otvet = true
@@ -261,7 +264,7 @@ func CloseConnection_err() error {
 		return nil
 	}
 
-	ctxMain := contextmain.GetContext()
+	ctxMain := *ctx_Connect
 	ctx, cancel := context.WithTimeout(ctxMain, 60*time.Second)
 	defer cancel()
 
@@ -275,10 +278,10 @@ func CloseConnection_err() error {
 
 // WaitStop - ожидает отмену глобального контекста
 func WaitStop() {
-	defer stopapp.GetWaitGroup_Main().Done()
+	defer waitGroup_Connect.Done()
 
 	select {
-	case <-contextmain.GetContext().Done():
+	case <-(*ctx_Connect).Done():
 		log.Warn("Context app is canceled. postgres_pgx")
 	}
 
@@ -293,11 +296,16 @@ func WaitStop() {
 func StartDB() {
 	var err error
 
-	ctx := contextmain.GetContext()
-	WaitGroup := stopapp.GetWaitGroup_Main()
-	err = Start_ctx(&ctx, WaitGroup)
+	ctx := GetContext()
+	WaitGroup := GetWaitGroup()
+	err = Start_ctx(ctx, WaitGroup)
 	LogInfo_Connected(err)
 
+	//сохраним в список подключений
+	WaitGroupContext1 := stopapp.WaitGroupContext{WaitGroup: waitGroup_Connect, Ctx: ctx, CancelCtxFunc: cancelCtxFunc}
+	stopapp.OrderedMapConnections.Put(PackageName, WaitGroupContext1)
+
+	//
 }
 
 // Start_ctx - необходимые процедуры для подключения к серверу БД
@@ -307,18 +315,17 @@ func Start_ctx(ctx *context.Context, WaitGroup *sync.WaitGroup) error {
 	var err error
 
 	//запомним к себе контекст
-	if contextmain.Ctx != ctx {
-		contextmain.SetContext(ctx)
-	}
-	//contextmain.Ctx = ctx
 	if ctx == nil {
-		contextmain.GetContext()
+		ctx = GetContext()
+	} else {
+		SetContext(ctx)
 	}
 
 	//запомним к себе WaitGroup
-	stopapp.SetWaitGroup_Main(WaitGroup)
 	if WaitGroup == nil {
-		stopapp.StartWaitStop()
+		WaitGroup = GetWaitGroup()
+	} else {
+		SetWaitGroup(WaitGroup)
 	}
 
 	//
@@ -327,10 +334,15 @@ func Start_ctx(ctx *context.Context, WaitGroup *sync.WaitGroup) error {
 		return err
 	}
 
-	stopapp.GetWaitGroup_Main().Add(1)
+	//сохраним в список подключений
+	WaitGroupContext1 := stopapp.WaitGroupContext{WaitGroup: waitGroup_Connect, Ctx: ctx, CancelCtxFunc: cancelCtxFunc}
+	stopapp.OrderedMapConnections.Put(PackageName, WaitGroupContext1)
+
+	//
+	waitGroup_Connect.Add(1)
 	go WaitStop()
 
-	stopapp.GetWaitGroup_Main().Add(1)
+	waitGroup_Connect.Add(1)
 	go ping_go()
 
 	return err
@@ -341,10 +353,15 @@ func Start(ApplicationName string) {
 	err := Connect_WithApplicationName_err(ApplicationName)
 	LogInfo_Connected(err)
 
-	stopapp.GetWaitGroup_Main().Add(1)
+	//сохраним в список подключений
+	WaitGroupContext1 := stopapp.WaitGroupContext{WaitGroup: GetWaitGroup(), Ctx: GetContext(), CancelCtxFunc: cancelCtxFunc}
+	stopapp.OrderedMapConnections.Put(PackageName, WaitGroupContext1)
+
+	//
+	waitGroup_Connect.Add(1)
 	go WaitStop()
 
-	stopapp.GetWaitGroup_Main().Add(1)
+	waitGroup_Connect.Add(1)
 	go ping_go()
 
 }
@@ -389,7 +406,7 @@ func FillSettings() {
 func ping_go() {
 	var err error
 
-	defer stopapp.GetWaitGroup_Main().Done()
+	defer waitGroup_Connect.Done()
 
 	ticker := time.NewTicker(60 * time.Second)
 	defer ticker.Stop()
@@ -400,7 +417,7 @@ func ping_go() {
 	//бесконечный цикл
 loop:
 	for {
-		ctx = contextmain.GetContext()
+		ctx = *ctx_Connect
 
 		select {
 		case <-ctx.Done():
@@ -487,8 +504,17 @@ func GetConnection_WithApplicationName(ApplicationName string) *pgx.Conn {
 // if err != nil {
 // }
 // defer rows.Close()
-
 func RawMultipleSQL(tx IConnectionTransaction, TextSQL string) (pgx.Rows, error) {
+	ctx := GetContext()
+	return RawMultipleSQL_ctx(*ctx, tx, TextSQL)
+}
+
+// RawMultipleSQL_ctx - выполняет текст запроса, отдельно для каждого запроса
+// после вызова, в конце необходимо закрыть rows!
+// if err != nil {
+// }
+// defer rows.Close()
+func RawMultipleSQL_ctx(ctx context.Context, tx IConnectionTransaction, TextSQL string) (pgx.Rows, error) {
 	var rows pgx.Rows
 	var err error
 
@@ -506,7 +532,7 @@ func RawMultipleSQL(tx IConnectionTransaction, TextSQL string) (pgx.Rows, error)
 	//	return rows, err
 	//}
 
-	ctx := contextmain.GetContext()
+	//ctx := GetContext()
 
 	//запустим транзакцию
 	//tx, err := tx.Begin(ctx)

@@ -3143,7 +3143,7 @@ func (m *MessageMediaPoll) GetResults() (value PollResults) {
 	return m.Results
 }
 
-// MessageMediaDice represents TL type `messageMediaDice#3f7ee58b`.
+// MessageMediaDice represents TL type `messageMediaDice#8cbec07`.
 // Dice-based animated sticker¹
 //
 // Links:
@@ -3151,6 +3151,8 @@ func (m *MessageMediaPoll) GetResults() (value PollResults) {
 //
 // See https://core.telegram.org/constructor/messageMediaDice for reference.
 type MessageMediaDice struct {
+	// Flags field of MessageMediaDice.
+	Flags bin.Fields
 	// Dice value¹
 	//
 	// Links:
@@ -3158,10 +3160,14 @@ type MessageMediaDice struct {
 	Value int
 	// The emoji, for now ,  and  are supported
 	Emoticon string
+	// GameOutcome field of MessageMediaDice.
+	//
+	// Use SetGameOutcome and GetGameOutcome helpers.
+	GameOutcome MessagesEmojiGameOutcome
 }
 
 // MessageMediaDiceTypeID is TL type id of MessageMediaDice.
-const MessageMediaDiceTypeID = 0x3f7ee58b
+const MessageMediaDiceTypeID = 0x8cbec07
 
 // construct implements constructor of MessageMediaClass.
 func (m MessageMediaDice) construct() MessageMediaClass { return &m }
@@ -3180,10 +3186,16 @@ func (m *MessageMediaDice) Zero() bool {
 	if m == nil {
 		return true
 	}
+	if !(m.Flags.Zero()) {
+		return false
+	}
 	if !(m.Value == 0) {
 		return false
 	}
 	if !(m.Emoticon == "") {
+		return false
+	}
+	if !(m.GameOutcome.Zero()) {
 		return false
 	}
 
@@ -3203,9 +3215,14 @@ func (m *MessageMediaDice) String() string {
 func (m *MessageMediaDice) FillFrom(from interface {
 	GetValue() (value int)
 	GetEmoticon() (value string)
+	GetGameOutcome() (value MessagesEmojiGameOutcome, ok bool)
 }) {
 	m.Value = from.GetValue()
 	m.Emoticon = from.GetEmoticon()
+	if val, ok := from.GetGameOutcome(); ok {
+		m.GameOutcome = val
+	}
+
 }
 
 // TypeID returns type id in TL schema.
@@ -3239,14 +3256,26 @@ func (m *MessageMediaDice) TypeInfo() tdp.Type {
 			Name:       "Emoticon",
 			SchemaName: "emoticon",
 		},
+		{
+			Name:       "GameOutcome",
+			SchemaName: "game_outcome",
+			Null:       !m.Flags.Has(0),
+		},
 	}
 	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (m *MessageMediaDice) SetFlags() {
+	if !(m.GameOutcome.Zero()) {
+		m.Flags.Set(0)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (m *MessageMediaDice) Encode(b *bin.Buffer) error {
 	if m == nil {
-		return fmt.Errorf("can't encode messageMediaDice#3f7ee58b as nil")
+		return fmt.Errorf("can't encode messageMediaDice#8cbec07 as nil")
 	}
 	b.PutID(MessageMediaDiceTypeID)
 	return m.EncodeBare(b)
@@ -3255,20 +3284,29 @@ func (m *MessageMediaDice) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (m *MessageMediaDice) EncodeBare(b *bin.Buffer) error {
 	if m == nil {
-		return fmt.Errorf("can't encode messageMediaDice#3f7ee58b as nil")
+		return fmt.Errorf("can't encode messageMediaDice#8cbec07 as nil")
+	}
+	m.SetFlags()
+	if err := m.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode messageMediaDice#8cbec07: field flags: %w", err)
 	}
 	b.PutInt(m.Value)
 	b.PutString(m.Emoticon)
+	if m.Flags.Has(0) {
+		if err := m.GameOutcome.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode messageMediaDice#8cbec07: field game_outcome: %w", err)
+		}
+	}
 	return nil
 }
 
 // Decode implements bin.Decoder.
 func (m *MessageMediaDice) Decode(b *bin.Buffer) error {
 	if m == nil {
-		return fmt.Errorf("can't decode messageMediaDice#3f7ee58b to nil")
+		return fmt.Errorf("can't decode messageMediaDice#8cbec07 to nil")
 	}
 	if err := b.ConsumeID(MessageMediaDiceTypeID); err != nil {
-		return fmt.Errorf("unable to decode messageMediaDice#3f7ee58b: %w", err)
+		return fmt.Errorf("unable to decode messageMediaDice#8cbec07: %w", err)
 	}
 	return m.DecodeBare(b)
 }
@@ -3276,21 +3314,31 @@ func (m *MessageMediaDice) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (m *MessageMediaDice) DecodeBare(b *bin.Buffer) error {
 	if m == nil {
-		return fmt.Errorf("can't decode messageMediaDice#3f7ee58b to nil")
+		return fmt.Errorf("can't decode messageMediaDice#8cbec07 to nil")
+	}
+	{
+		if err := m.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode messageMediaDice#8cbec07: field flags: %w", err)
+		}
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messageMediaDice#3f7ee58b: field value: %w", err)
+			return fmt.Errorf("unable to decode messageMediaDice#8cbec07: field value: %w", err)
 		}
 		m.Value = value
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode messageMediaDice#3f7ee58b: field emoticon: %w", err)
+			return fmt.Errorf("unable to decode messageMediaDice#8cbec07: field emoticon: %w", err)
 		}
 		m.Emoticon = value
+	}
+	if m.Flags.Has(0) {
+		if err := m.GameOutcome.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode messageMediaDice#8cbec07: field game_outcome: %w", err)
+		}
 	}
 	return nil
 }
@@ -3309,6 +3357,24 @@ func (m *MessageMediaDice) GetEmoticon() (value string) {
 		return
 	}
 	return m.Emoticon
+}
+
+// SetGameOutcome sets value of GameOutcome conditional field.
+func (m *MessageMediaDice) SetGameOutcome(value MessagesEmojiGameOutcome) {
+	m.Flags.Set(0)
+	m.GameOutcome = value
+}
+
+// GetGameOutcome returns value of GameOutcome conditional field and
+// boolean which is true if field was set.
+func (m *MessageMediaDice) GetGameOutcome() (value MessagesEmojiGameOutcome, ok bool) {
+	if m == nil {
+		return
+	}
+	if !m.Flags.Has(0) {
+		return value, false
+	}
+	return m.GameOutcome, true
 }
 
 // MessageMediaStory represents TL type `messageMediaStory#68cb6283`.
@@ -5109,6 +5175,198 @@ func (m *MessageMediaToDo) GetCompletions() (value []TodoCompletion, ok bool) {
 	return m.Completions, true
 }
 
+// MessageMediaVideoStream represents TL type `messageMediaVideoStream#ca5cab89`.
+//
+// See https://core.telegram.org/constructor/messageMediaVideoStream for reference.
+type MessageMediaVideoStream struct {
+	// Flags field of MessageMediaVideoStream.
+	Flags bin.Fields
+	// RtmpStream field of MessageMediaVideoStream.
+	RtmpStream bool
+	// Call field of MessageMediaVideoStream.
+	Call InputGroupCallClass
+}
+
+// MessageMediaVideoStreamTypeID is TL type id of MessageMediaVideoStream.
+const MessageMediaVideoStreamTypeID = 0xca5cab89
+
+// construct implements constructor of MessageMediaClass.
+func (m MessageMediaVideoStream) construct() MessageMediaClass { return &m }
+
+// Ensuring interfaces in compile-time for MessageMediaVideoStream.
+var (
+	_ bin.Encoder     = &MessageMediaVideoStream{}
+	_ bin.Decoder     = &MessageMediaVideoStream{}
+	_ bin.BareEncoder = &MessageMediaVideoStream{}
+	_ bin.BareDecoder = &MessageMediaVideoStream{}
+
+	_ MessageMediaClass = &MessageMediaVideoStream{}
+)
+
+func (m *MessageMediaVideoStream) Zero() bool {
+	if m == nil {
+		return true
+	}
+	if !(m.Flags.Zero()) {
+		return false
+	}
+	if !(m.RtmpStream == false) {
+		return false
+	}
+	if !(m.Call == nil) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (m *MessageMediaVideoStream) String() string {
+	if m == nil {
+		return "MessageMediaVideoStream(nil)"
+	}
+	type Alias MessageMediaVideoStream
+	return fmt.Sprintf("MessageMediaVideoStream%+v", Alias(*m))
+}
+
+// FillFrom fills MessageMediaVideoStream from given interface.
+func (m *MessageMediaVideoStream) FillFrom(from interface {
+	GetRtmpStream() (value bool)
+	GetCall() (value InputGroupCallClass)
+}) {
+	m.RtmpStream = from.GetRtmpStream()
+	m.Call = from.GetCall()
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*MessageMediaVideoStream) TypeID() uint32 {
+	return MessageMediaVideoStreamTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*MessageMediaVideoStream) TypeName() string {
+	return "messageMediaVideoStream"
+}
+
+// TypeInfo returns info about TL type.
+func (m *MessageMediaVideoStream) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "messageMediaVideoStream",
+		ID:   MessageMediaVideoStreamTypeID,
+	}
+	if m == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "RtmpStream",
+			SchemaName: "rtmp_stream",
+			Null:       !m.Flags.Has(0),
+		},
+		{
+			Name:       "Call",
+			SchemaName: "call",
+		},
+	}
+	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (m *MessageMediaVideoStream) SetFlags() {
+	if !(m.RtmpStream == false) {
+		m.Flags.Set(0)
+	}
+}
+
+// Encode implements bin.Encoder.
+func (m *MessageMediaVideoStream) Encode(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't encode messageMediaVideoStream#ca5cab89 as nil")
+	}
+	b.PutID(MessageMediaVideoStreamTypeID)
+	return m.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (m *MessageMediaVideoStream) EncodeBare(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't encode messageMediaVideoStream#ca5cab89 as nil")
+	}
+	m.SetFlags()
+	if err := m.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode messageMediaVideoStream#ca5cab89: field flags: %w", err)
+	}
+	if m.Call == nil {
+		return fmt.Errorf("unable to encode messageMediaVideoStream#ca5cab89: field call is nil")
+	}
+	if err := m.Call.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode messageMediaVideoStream#ca5cab89: field call: %w", err)
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (m *MessageMediaVideoStream) Decode(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't decode messageMediaVideoStream#ca5cab89 to nil")
+	}
+	if err := b.ConsumeID(MessageMediaVideoStreamTypeID); err != nil {
+		return fmt.Errorf("unable to decode messageMediaVideoStream#ca5cab89: %w", err)
+	}
+	return m.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (m *MessageMediaVideoStream) DecodeBare(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't decode messageMediaVideoStream#ca5cab89 to nil")
+	}
+	{
+		if err := m.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode messageMediaVideoStream#ca5cab89: field flags: %w", err)
+		}
+	}
+	m.RtmpStream = m.Flags.Has(0)
+	{
+		value, err := DecodeInputGroupCall(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode messageMediaVideoStream#ca5cab89: field call: %w", err)
+		}
+		m.Call = value
+	}
+	return nil
+}
+
+// SetRtmpStream sets value of RtmpStream conditional field.
+func (m *MessageMediaVideoStream) SetRtmpStream(value bool) {
+	if value {
+		m.Flags.Set(0)
+		m.RtmpStream = true
+	} else {
+		m.Flags.Unset(0)
+		m.RtmpStream = false
+	}
+}
+
+// GetRtmpStream returns value of RtmpStream conditional field.
+func (m *MessageMediaVideoStream) GetRtmpStream() (value bool) {
+	if m == nil {
+		return
+	}
+	return m.Flags.Has(0)
+}
+
+// GetCall returns value of Call field.
+func (m *MessageMediaVideoStream) GetCall() (value InputGroupCallClass) {
+	if m == nil {
+		return
+	}
+	return m.Call
+}
+
 // MessageMediaClassName is schema name of MessageMediaClass.
 const MessageMediaClassName = "MessageMedia"
 
@@ -5135,6 +5393,7 @@ const MessageMediaClassName = "MessageMedia"
 //   - [MessageMediaGiveawayResults]
 //   - [MessageMediaPaidMedia]
 //   - [MessageMediaToDo]
+//   - [MessageMediaVideoStream]
 //
 // Example:
 //
@@ -5155,12 +5414,13 @@ const MessageMediaClassName = "MessageMedia"
 //	case *tg.MessageMediaInvoice: // messageMediaInvoice#f6a548d3
 //	case *tg.MessageMediaGeoLive: // messageMediaGeoLive#b940c666
 //	case *tg.MessageMediaPoll: // messageMediaPoll#4bd6e798
-//	case *tg.MessageMediaDice: // messageMediaDice#3f7ee58b
+//	case *tg.MessageMediaDice: // messageMediaDice#8cbec07
 //	case *tg.MessageMediaStory: // messageMediaStory#68cb6283
 //	case *tg.MessageMediaGiveaway: // messageMediaGiveaway#aa073beb
 //	case *tg.MessageMediaGiveawayResults: // messageMediaGiveawayResults#ceaa3ea1
 //	case *tg.MessageMediaPaidMedia: // messageMediaPaidMedia#a8852491
 //	case *tg.MessageMediaToDo: // messageMediaToDo#8a53b014
+//	case *tg.MessageMediaVideoStream: // messageMediaVideoStream#ca5cab89
 //	default: panic(v)
 //	}
 type MessageMediaClass interface {
@@ -5274,7 +5534,7 @@ func DecodeMessageMedia(buf *bin.Buffer) (MessageMediaClass, error) {
 		}
 		return &v, nil
 	case MessageMediaDiceTypeID:
-		// Decoding messageMediaDice#3f7ee58b.
+		// Decoding messageMediaDice#8cbec07.
 		v := MessageMediaDice{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode MessageMediaClass: %w", err)
@@ -5311,6 +5571,13 @@ func DecodeMessageMedia(buf *bin.Buffer) (MessageMediaClass, error) {
 	case MessageMediaToDoTypeID:
 		// Decoding messageMediaToDo#8a53b014.
 		v := MessageMediaToDo{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode MessageMediaClass: %w", err)
+		}
+		return &v, nil
+	case MessageMediaVideoStreamTypeID:
+		// Decoding messageMediaVideoStream#ca5cab89.
+		v := MessageMediaVideoStream{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode MessageMediaClass: %w", err)
 		}

@@ -6,8 +6,9 @@ import (
 	"github.com/ManyakRus/starter/contextmain"
 	"github.com/ManyakRus/starter/log"
 	"github.com/ManyakRus/starter/micro"
-	"github.com/ManyakRus/starter/postgres_pgx"
+	"github.com/ManyakRus/starter/postgres_pgxpool"
 	"github.com/ManyakRus/telegram_loki/internal/config"
+	"github.com/ManyakRus/telegram_loki/internal/constants"
 	"github.com/ManyakRus/telegram_loki/internal/telegram"
 	"github.com/ManyakRus/telegram_loki/internal/types"
 	"github.com/jackc/pgx/v5"
@@ -175,7 +176,7 @@ func RunSQL1(Filename string) string {
 	TextSQL := string(bytes)
 
 	//подключимся к БД
-	db := postgres_pgx.GetConnection()
+	db := postgres_pgxpool.GetConnection_NoNull(constants.SERVICE_NAME)
 	ctxMain := contextmain.GetContext()
 	ctx, cancel := context.WithTimeout(ctxMain, 10*time.Minute)
 	defer cancel()
